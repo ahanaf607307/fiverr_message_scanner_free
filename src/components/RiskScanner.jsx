@@ -103,11 +103,6 @@ const RiskScanner = () => {
   const [warningCount, setWarningCount] = useState(0);
   const [currentRiskIndex, setCurrentRiskIndex] = useState(-1);
 
-  // Translation state
-  const [banglaText, setBanglaText] = useState("");
-  const [isTranslating, setIsTranslating] = useState(false);
-  const [translateError, setTranslateError] = useState("");
-
   // Saved messages state
   const [savedMessages, setSavedMessages] = useState(() => {
     try {
@@ -309,7 +304,6 @@ const RiskScanner = () => {
       setCharCount(0);
       setWordCount(0);
       setCurrentRiskIndex(-1);
-      setBanglaText("");
       localStorage.removeItem(STORAGE_DRAFT_KEY);
       editorRef.current.focus();
     }
@@ -327,51 +321,6 @@ const RiskScanner = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto Bangla Translate (debounced, chunked for long messages)
-  useEffect(() => {
-    const trimmed = plainText.trim();
-    if (!trimmed) {
-      setBanglaText("");
-      setTranslateError("");
-      setIsTranslating(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setIsTranslating(true);
-      setTranslateError("");
-      try {
-        const chunks = trimmed.match(/[\s\S]{1,450}(?:\s|$)/g) || [trimmed];
-        const results = await Promise.all(
-          chunks.map(async (chunk) => {
-            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&q=${encodeURIComponent(
-              chunk.trim()
-            )}`;
-            const res = await fetch(url, { signal: controller.signal });
-            if (!res.ok) throw new Error("Translation request failed");
-            const data = await res.json();
-            return Array.isArray(data?.[0])
-              ? data[0].map((item) => item[0]).join("")
-              : "";
-          })
-        );
-        setBanglaText(results.join(" "));
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setTranslateError("Could not translate right now. Check your connection.");
-        }
-      } finally {
-        setIsTranslating(false);
-      }
-    }, 600);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [plainText]);
-
   // Save message to localStorage
   const handleSaveMessage = () => {
     const trimmed = plainText.trim();
@@ -380,7 +329,6 @@ const RiskScanner = () => {
     const newEntry = {
       id: Date.now(),
       text: trimmed,
-      bangla: banglaText,
       wordCount,
       riskCount,
       warningCount,
@@ -432,7 +380,7 @@ const RiskScanner = () => {
           <div>
             <h1>Fiverr Message Scanner</h1>
             <p className="subtitle">
-              Real-time TOS risk detection &amp; auto Bangla translation
+              Real-time Fiverr TOS risk detection &amp; draft manager
             </p>
           </div>
         </div>
@@ -537,34 +485,6 @@ const RiskScanner = () => {
             </div>
           )}
         </section>
-
-        {/* Right Column: Auto Bangla Translate (same height as editor) */}
-        <section className="panel translate-panel">
-          <div className="panel-header">
-            <span className="panel-title">
-              Auto Bangla Translation
-              {isTranslating && <span className="status-badge">Translating...</span>}
-            </span>
-            <button
-              className="btn-ghost"
-              onClick={() => handleCopyText(banglaText, "bangla")}
-              disabled={!banglaText}
-            >
-              {copiedId === "bangla" ? "✓ Copied" : "Copy"}
-            </button>
-          </div>
-          <div className="translate-box">
-            {translateError ? (
-              <p className="error-text">{translateError}</p>
-            ) : banglaText ? (
-              <p className="bangla-output">{banglaText}</p>
-            ) : (
-              <p className="empty-hint">
-                Type or paste an English message on the left to see its Bangla meaning automatically.
-              </p>
-            )}
-          </div>
-        </section>
       </main>
 
       {/* Saved Messages Section (localStorage) */}
@@ -593,7 +513,6 @@ const RiskScanner = () => {
                   </div>
                 </div>
                 <p className="saved-preview">{item.text}</p>
-                {item.bangla && <p className="saved-bangla">{item.bangla}</p>}
                 <div className="saved-actions">
                   <button className="btn-ghost" onClick={() => handleLoadSaved(item)}>
                     Load

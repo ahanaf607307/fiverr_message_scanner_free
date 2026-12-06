@@ -88,12 +88,11 @@
   box-shadow: 0 0 8px var(--warning);
 }
 
-/* Workspace Grid - equal height left & right */
+/* Workspace Grid */
 .workspace-grid {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: 1fr;
   gap: 20px;
-  align-items: stretch;
 }
 
 @media (max-width: 960px) {
