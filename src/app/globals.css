@@ -23,6 +23,28 @@
   --font-bangla: "Noto Sans Bengali", "Plus Jakarta Sans", sans-serif;
 }
 
+[data-theme="light"] {
+  --bg-page: #f1f5f9;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-input: #f8fafc;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-focus: #10b981;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+
+  --danger: #e11d48;
+  --danger-soft: rgba(225, 29, 72, 0.12);
+  --warning: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.14);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -30,10 +52,11 @@
 }
 
 body {
-  background: radial-gradient(circle at top left, #132238 0%, var(--bg-page) 55%);
+  background: var(--bg-page);
   color: var(--text-primary);
   font-family: var(--font-sans);
   min-height: 100vh;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }

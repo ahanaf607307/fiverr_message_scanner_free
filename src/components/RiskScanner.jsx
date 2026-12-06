@@ -92,6 +92,7 @@ const WARNING_WORDS = [
 
 const STORAGE_DRAFT_KEY = "fiverr_scanner_draft";
 const STORAGE_SAVED_KEY = "fiverr_saved_messages";
+const STORAGE_THEME_KEY = "fiverr_scanner_theme";
 
 const RiskScanner = () => {
   const editorRef = useRef(null);
@@ -123,6 +124,20 @@ const RiskScanner = () => {
   });
   const [saveToast, setSaveToast] = useState("");
   const [copiedId, setCopiedId] = useState(null);
+  const [theme, setTheme] = useState("dark");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || "dark";
+    setTheme(savedTheme);
+    document.documentElement.setAttribute("data-theme", savedTheme);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(STORAGE_THEME_KEY, next);
+  };
 
   const getCaretCharacterOffsetWithin = (element) => {
     let caretOffset = 0;
@@ -482,6 +497,13 @@ const RiskScanner = () => {
           <span className="legend-pill warn">
             <span className="dot" /> Warning
           </span>
+          <button
+            className="btn-ghost theme-toggle"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+          </button>
         </div>
       </header>
 
