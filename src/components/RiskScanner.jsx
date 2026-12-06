@@ -108,11 +108,6 @@ const RiskScanner = () => {
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState("");
 
-  // Grammar check state
-  const [grammarIssues, setGrammarIssues] = useState([]);
-  const [isCheckingGrammar, setIsCheckingGrammar] = useState(false);
-  const [grammarError, setGrammarError] = useState("");
-
   // Saved messages state
   const [savedMessages, setSavedMessages] = useState(() => {
     try {
@@ -315,7 +310,6 @@ const RiskScanner = () => {
       setWordCount(0);
       setCurrentRiskIndex(-1);
       setBanglaText("");
-      setGrammarIssues([]);
       localStorage.removeItem(STORAGE_DRAFT_KEY);
       editorRef.current.focus();
     }
@@ -333,7 +327,7 @@ const RiskScanner = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto Bangla Translate (debounced)
+  // Auto Bangla Translate (debounced, chunked for long messages)
   useEffect(() => {
     const trimmed = plainText.trim();
     if (!trimmed) {
@@ -348,16 +342,21 @@ const RiskScanner = () => {
       setIsTranslating(true);
       setTranslateError("");
       try {
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&q=${encodeURIComponent(
-          trimmed
-        )}`;
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error("Translation request failed");
-        const data = await res.json();
-        const translated = Array.isArray(data?.[0])
-          ? data[0].map((item) => item[0]).join("")
-          : "";
-        setBanglaText(translated);
+        const chunks = trimmed.match(/[\s\S]{1,450}(?:\s|$)/g) || [trimmed];
+        const results = await Promise.all(
+          chunks.map(async (chunk) => {
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&q=${encodeURIComponent(
+              chunk.trim()
+            )}`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) throw new Error("Translation request failed");
+            const data = await res.json();
+            return Array.isArray(data?.[0])
+              ? data[0].map((item) => item[0]).join("")
+              : "";
+          })
+        );
+        setBanglaText(results.join(" "));
       } catch (err) {
         if (err.name !== "AbortError") {
           setTranslateError("Could not translate right now. Check your connection.");
@@ -372,59 +371,6 @@ const RiskScanner = () => {
       controller.abort();
     };
   }, [plainText]);
-
-  // Auto English Grammar Check (debounced)
-  useEffect(() => {
-    const trimmed = plainText.trim();
-    if (!trimmed) {
-      setGrammarIssues([]);
-      setGrammarError("");
-      setIsCheckingGrammar(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setIsCheckingGrammar(true);
-      setGrammarError("");
-      try {
-        const body = new URLSearchParams({
-          text: plainText,
-          language: "en-US",
-        });
-        const res = await fetch("https://api.languagetool.org/v2/check", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: body.toString(),
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error("Grammar check failed");
-        const data = await res.json();
-        setGrammarIssues(data.matches || []);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setGrammarError("Grammar check unavailable right now.");
-        }
-      } finally {
-        setIsCheckingGrammar(false);
-      }
-    }, 800);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [plainText]);
-
-  const applyGrammarFix = (issue, replacement) => {
-    const before = plainText.slice(0, issue.offset);
-    const after = plainText.slice(issue.offset + issue.length);
-    const updated = before + replacement + after;
-    if (editorRef.current) {
-      editorRef.current.innerText = updated;
-      processText(updated, false);
-    }
-  };
 
   // Save message to localStorage
   const handleSaveMessage = () => {
@@ -486,7 +432,7 @@ const RiskScanner = () => {
           <div>
             <h1>Fiverr Message Scanner</h1>
             <p className="subtitle">
-              Real-time TOS risk detection, auto Bangla translation &amp; English grammar check
+              Real-time TOS risk detection &amp; auto Bangla translation
             </p>
           </div>
         </div>
@@ -592,100 +538,33 @@ const RiskScanner = () => {
           )}
         </section>
 
-        {/* Right Column: Auto Bangla Translate + English Grammar Check */}
-        <aside className="assistant-column">
-          {/* Bangla Translation Card */}
-          <section className="panel translate-panel">
-            <div className="panel-header">
-              <span className="panel-title">
-                Auto Bangla Translation
-                {isTranslating && <span className="status-badge">Translating...</span>}
-              </span>
-              <button
-                className="btn-ghost"
-                onClick={() => handleCopyText(banglaText, "bangla")}
-                disabled={!banglaText}
-              >
-                {copiedId === "bangla" ? "✓ Copied" : "Copy"}
-              </button>
-            </div>
-            <div className="translate-box">
-              {translateError ? (
-                <p className="error-text">{translateError}</p>
-              ) : banglaText ? (
-                <p className="bangla-output">{banglaText}</p>
-              ) : (
-                <p className="empty-hint">
-                  Type or paste an English message on the left to see its Bangla meaning automatically.
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* English Grammar Check Card */}
-          <section className="panel grammar-panel">
-            <div className="panel-header">
-              <span className="panel-title">
-                English Grammar Check
-                {isCheckingGrammar && <span className="status-badge">Checking...</span>}
-              </span>
-              {!isCheckingGrammar && plainText.trim() && (
-                <span
-                  className={`grammar-count ${
-                    grammarIssues.length === 0 ? "clean" : "has-issues"
-                  }`}
-                >
-                  {grammarIssues.length === 0
-                    ? "✓ Looks Good"
-                    : `${grammarIssues.length} ${
-                        grammarIssues.length === 1 ? "Issue" : "Issues"
-                      }`}
-                </span>
-              )}
-            </div>
-
-            <div className="grammar-list">
-              {grammarError ? (
-                <p className="error-text">{grammarError}</p>
-              ) : !plainText.trim() ? (
-                <p className="empty-hint">
-                  Grammar &amp; spelling suggestions will appear here as you type.
-                </p>
-              ) : grammarIssues.length === 0 && !isCheckingGrammar ? (
-                <div className="grammar-clean-state">
-                  No grammar or spelling issues found.
-                </div>
-              ) : (
-                grammarIssues.map((issue, idx) => {
-                  const snippet = plainText.substr(issue.offset, issue.length);
-                  return (
-                    <div key={`${issue.offset}-${idx}`} className="grammar-item">
-                      <div className="grammar-item-top">
-                        <span className="grammar-wrong">"{snippet}"</span>
-                        <span className="grammar-rule">{issue.rule?.category?.name || "Grammar"}</span>
-                      </div>
-                      <p className="grammar-message">{issue.message}</p>
-                      {issue.replacements?.length > 0 && (
-                        <div className="grammar-fixes">
-                          {issue.replacements.slice(0, 3).map((rep, rIdx) => (
-                            <button
-                              key={rIdx}
-                              className="fix-chip"
-                              onClick={() => applyGrammarFix(issue, rep.value)}
-                              title="Click to apply fix"
-                            >
-                              {rep.value}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-        </aside>
+        {/* Right Column: Auto Bangla Translate (same height as editor) */}
+        <section className="panel translate-panel">
+          <div className="panel-header">
+            <span className="panel-title">
+              Auto Bangla Translation
+              {isTranslating && <span className="status-badge">Translating...</span>}
+            </span>
+            <button
+              className="btn-ghost"
+              onClick={() => handleCopyText(banglaText, "bangla")}
+              disabled={!banglaText}
+            >
+              {copiedId === "bangla" ? "✓ Copied" : "Copy"}
+            </button>
+          </div>
+          <div className="translate-box">
+            {translateError ? (
+              <p className="error-text">{translateError}</p>
+            ) : banglaText ? (
+              <p className="bangla-output">{banglaText}</p>
+            ) : (
+              <p className="empty-hint">
+                Type or paste an English message on the left to see its Bangla meaning automatically.
+              </p>
+            )}
+          </div>
+        </section>
       </main>
 
       {/* Saved Messages Section (localStorage) */}
