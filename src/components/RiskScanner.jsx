@@ -78,6 +78,8 @@ const CRITICAL_RISKS = [
   "leave a review",
   "give feedback",
   "rate my",
+  "mobile",
+  "mobile number",
 ].sort((a, b) => b.length - a.length);
 
 const WARNING_WORDS = [
